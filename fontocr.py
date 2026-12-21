@@ -5,9 +5,10 @@ compressed, inside NARC archives or embedded in other files) and matches glyph b
 the screen pixel by pixel.
 
     from fontocr import FontOCR
-    ocr = FontOCR.from_rom('game.nds')          # SystemExit-free: ocr.fonts may be empty
+    ocr = FontOCR.from_rom('game.nds')          # NoFontError if the ROM has no NFTR font
     top, bottom = emu.screens()
     for line in ocr.read(top): print(line['text'], line['x'], line['y'])
+    ocr.read_emu(emu)                           # {'top': [...], 'bottom': [...]}
 
 Matching is palette independent: a glyph pixel of ink level v (1..2**bpp-1) must have one screen
 colour, the same for every pixel of that level, and that colour must not appear where the glyph has
@@ -230,7 +231,9 @@ class NoFontError(Exception):
 
 MIN_ANCHOR = 3          # glyphs whose anchor mask has fewer ink pixels are found in a second pass, near found lines
 MIN_LINE_INK = 12       # a line needs this much ink in non-trivial glyphs...
-MIN_SINGLE_INK = 15     # ...and, if it has one glyph only, that glyph needs this much (sparkles look like 、 ^ ')
+MIN_SINGLE_INK = 20     # ...and, if it has one glyph only, that glyph needs this much (sparkles look like 、 ^ ')
+MAX_UNKNOWN = 0.3       # line dropped if same-colour ink around it that no glyph explains exceeds this share of its ink
+                        # (pre-rendered pictures of text whose digits happen to equal font glyphs)
 
 
 def _pack(mask):
@@ -326,6 +329,11 @@ class FontOCR:
         lines.sort(key=lambda L: (L['y'], L['x']))
         return lines
 
+    def read_emu(self, emu):
+        """Both screens of an ndsemu.Emu: {'top': [lines], 'bottom': [lines]}."""
+        top, bottom = emu.screens()
+        return {'top': self.read(top), 'bottom': self.read(bottom)}
+
     def text(self, screen):
         return '\n'.join(L['text'] for L in self.read(screen))
 
@@ -419,6 +427,9 @@ class FontOCR:
         out = []
         for (Y, c), hs in groups.items():
             hs.sort(key=lambda h: h[1])
+            x0 = max(0, hs[0][1] - f.cw); x1 = min(W, hs[-1][1] + 2 * f.cw)
+            band = (img[max(0, Y):min(H, Y + f.ch), x0:x1] == c) & ~occ[max(0, Y):min(H, Y + f.ch), x0:x1]
+            if band.sum() > MAX_UNKNOWN * sum(h[4] for h in hs): continue
             seg = []
             for h in hs:
                 left, _, adv = f.widths.get(h[2], (0, f.cw, f.cw))
@@ -433,7 +444,7 @@ class FontOCR:
             if seg: out.append(seg)
         lines = []
         for seg in out:
-            ink = [h[4] for h, _, _ in seg if h is not None and not self._trivial(f, h[2], k)]
+            ink = [h[4] for h, _, _ in seg if h is not None and h[3].isalnum() and not self._trivial(f, h[2], k)]
             if sum(ink) < MIN_LINE_INK or (len(ink) == 1 and ink[0] < MIN_SINGLE_INK): continue
             lines.append(self._line(seg, f, fi, k, shape))
         return lines

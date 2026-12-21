@@ -12,7 +12,7 @@ because it links against the melonDS core.
 | tiny-AES-c | bundled with melonDS 1.1 | Unlicense | `melonds-src/src/tiny-AES-c/unlicense.txt` |
 | sha1 | bundled with melonDS 1.1 | public domain | `melonds-src/src/sha1/sha1.c` |
 | FatFs | bundled with melonDS 1.1 | FatFs license (BSD style) | `melonds-src/src/fatfs/` |
-| This repository: `kaynak/`, `ndsemu.py`, `olc_hiz.py`, `aa/`, `Makefile`, `al.sh` | | GPLv3 or later | here |
+| This repository: `kaynak/`, `ndsemu.py`, `olc_hiz.py`, `baslik.py`, `fontocr.py`, `aa/`, `Makefile`, `al.sh` | | GPLv3 or later | here |
 
 The melonDS source is not stored in this repository. `al.sh` clones the pinned 1.1 commit, checks the
 commit id and applies the three line hook patch in `kaynak/arm_kanca.patch`. If you distribute the built

@@ -12,6 +12,7 @@ kutusunu gerçek piksel genişliğiyle, ekran görüntüsü almadan kaydet.
 | Katman | Dosyalar | Oyuna özel mi? |
 |---|---|---|
 | Çekirdek: ekransız emülatör ve Python API | `kaynak/`, `Makefile`, `al.sh`, `ndsemu.py`, `olc_hiz.py`, `baslik.py` | Hayır. melonDS'in çalıştırdığı her DS ROM'unu çalıştırır. |
+| Oyunun yazı tipiyle ekran okuma | `fontocr.py` | Hayır. Yazıyı NFTR yazı tipiyle çizen her oyun. |
 | Yazı dinleyicisi ve sürücü | `aa/` | Evet. Tek oyunun (Ace Attorney) adresleri, betik biçimi ve menü mantığı. |
 
 Başka bir oyunda çekirdek aynen kalır, yeni bir dinleyici yazılır: oyunun yazı çizen işlevini ve bellekteki
@@ -37,7 +38,7 @@ git clone https://github.com/tetsu859/nds-headless
 cd nds-headless
 ./al.sh            # melonDS 1.1'i (sabit commit) indirir, kanca yamasını uygular
 make -j2           # build/libmelonds_emu.so (2 çekirdekte ~6 dakika)
-pip install numpy  # Pillow yalnız aa/dava1.py --png için
+pip install numpy scipy  # PNG çıktısı için Pillow da
 ```
 
 ## Örnek
@@ -106,6 +107,48 @@ Türkçe derlemede ölçülen (4 çekirdekli sunucu, başka işler çalışırke
 | Hız, mahkeme sahnesi | 3D açık 87-102, kapalı 99-131 kare/sn (gerçek zamanın 1,5-2,2 katı) |
 | Hız, başlık ekranı | 146-189 kare/sn |
 | Kanca maliyeti | ölçüm oynamasının içinde |
+
+## Ekrandan yazı okuma (`fontocr.py`)
+
+Yazıyı almanın ikinci, oyundan bağımsız yolu: ROM'u ver, ekranı oyunun kendi yazı tipleriyle okusun.
+Adres ya da kanca gerekmez.
+
+```python
+from ndsemu import Emu
+from fontocr import FontOCR, NoFontError
+
+ocr = FontOCR.from_rom('oyun.nds')    # ROM'daki bütün NFTR yazı tipleri (düz, LZ10/LZ11, NARC, gömülü)
+e = Emu('oyun.nds'); e.run(2000)
+for satir in ocr.read_emu(e)['bottom']:
+    print(satir['x'], satir['y'], satir['text'])      # satir['chars']: her glif x, y, w, h ile
+```
+
+Komut satırından, kaydedilmiş ekran görüntüsüyle: `python3 fontocr.py oyun.nds ekran.png` (Pillow gerekir).
+
+Nasıl eşliyor: her glifin her mürekkep seviyesi, en büyük bağlı parçasının bitmap'iyle dizine girer. Ekranda her renk
+bağlı parçalara ayrılıp dizinde aranır, sonra glifin tamamı denetlenir: her mürekkep seviyesi tek renk olmalı,
+çapa rengi glifin çevresinde başka yerde görünmemeli. Hiçbir renk önceden beklenmez; fotoğraf üstünde beyaz yazı da
+kağıt üstünde siyah yazı da aynı yolla okunur. Bitmap'i aynı gliflerde harf rakama tercih edilir. Döndürülmüş yazı
+tipleri (Love Plus+ R90) çalışır; yazı ekranda aşağı doğru akar. Yalnız noktalama boyunda işaretlerden oluşan,
+tek ve küçük glifli ya da çevresindeki aynı renkli mürekkebin %30'undan fazlasını açıklayamayan satırlar atılır
+(rakamları yazı tipiyle aynı olan yazı resimleri). numpy ve scipy gerekir.
+
+Koddan, START, A ve dokunmayla denendi; her oyunun kendi metin dosyalarıyla karşılaştırıldı:
+
+| Oyun | Bulunan yazı tipi | Okunan satır | Oyunun metninde | Not |
+|---|---|---|---|---|
+| Pokémon Black (ABD/Avrupa) | 5 (2 bit, genişlik glif önünde) | 28 | 28 (24 tam satır, 4'ü yazılmakta) | profesörün bütün açılış konuşması, başlık menüsü |
+| Love Plus+ (Japonya) | 2 (1 bit, R90 döndürülmüş) | 2 | 2 | dikey başlıklar; menü düğmeleri resim, okunmaz |
+| Tomodachi Collection (Japonya) | 3 (LZ sıkıştırılmış NARC) | 3 | 3 | saat ayarı penceresi |
+| Professor Layton and the Curious Village (ABD) | 3 (Shift-JIS) | ad alanı | doğru | menü resim: iki harfi yazı tipiyle aynı, tek başına okundu |
+| Phoenix Wright: Ace Attorney, Chrono Trigger, Hotel Dusk, Trace Memory | yok | | | kendi yazı tipi biçimleri: "no NFTR font found" (çıkış kodu 2) |
+
+Yukarıdaki doğruluk kesinliktir (okunan her satır oyunun gerçek bir satırı). Kanıt ekranlarında yazı tipiyle çizilip
+kaçırılan yazı yok; yalnız bir pencerenin yarısını örttüğü yazı okunmadı. Bir ekranı okumak 0,6-1,3 sn; glif dizini
+oyun başına 10-35 sn (4000 kadar glifli Japonca yazı tipleri).
+
+Okunmayanlar: hazır resim olarak çizilmiş yazı, solan ya da arka planla karışan (saydam) yazı, aynı renkli komşusuna
+değen glifler, ölçeklenmiş ya da 3D yazı.
 
 ## Sınırlar
 

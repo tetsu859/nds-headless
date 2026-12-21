@@ -12,6 +12,7 @@ every text box the game shows, with real pixel widths, without taking screenshot
 | Layer | Files | Game specific? |
 |---|---|---|
 | Core: headless emulator and Python API | `kaynak/`, `Makefile`, `al.sh`, `ndsemu.py`, `olc_hiz.py`, `baslik.py` | No. Runs any DS ROM melonDS runs. |
+| Screen reader with the game's fonts | `fontocr.py` | No. Any game that draws text with NFTR fonts. |
 | Text listener and driver | `aa/` | Yes. Addresses, script format and menu logic of one game (Ace Attorney). |
 
 To use it on another game you keep the core and write a new listener: find that game's text drawing
@@ -37,7 +38,7 @@ git clone https://github.com/tetsu859/nds-headless
 cd nds-headless
 ./al.sh            # clones melonDS 1.1 (pinned commit) and applies the hook patch
 make -j2           # builds build/libmelonds_emu.so (about 6 minutes on 2 cores)
-pip install numpy  # Pillow too, only for aa/dava1.py --png
+pip install numpy scipy  # Pillow too, for PNG output
 ```
 
 ## Example
@@ -106,6 +107,49 @@ Measured on our Turkish build (4 core VPS, other jobs running):
 | Speed, court scene | 87 to 102 fps with 3D, 99 to 131 fps without (1.5x to 2.2x real time) |
 | Speed, title screen | 146 to 189 fps |
 | Hook cost | within measurement noise |
+
+## Reading text from the screen (`fontocr.py`)
+
+A second, game independent way to get text: give it the ROM, and it reads the screen with the game's own fonts.
+No addresses, no hooks.
+
+```python
+from ndsemu import Emu
+from fontocr import FontOCR, NoFontError
+
+ocr = FontOCR.from_rom('game.nds')    # finds every NFTR font in the ROM (plain, LZ10/LZ11, NARC, embedded)
+e = Emu('game.nds'); e.run(2000)
+for line in ocr.read_emu(e)['bottom']:
+    print(line['x'], line['y'], line['text'])          # line['chars']: each glyph with x, y, w, h
+```
+
+Command line, on a saved screenshot: `python3 fontocr.py game.nds screen.png` (needs Pillow).
+
+How it matches: every ink level of every glyph is indexed by the bitmap of its largest connected part. On the
+screen each colour is split into connected parts and looked up, then the whole glyph is checked: each ink level
+must have exactly one colour, and the anchor colour must not appear elsewhere around it. No colour is ever
+expected, so white text on a photo and black text on paper work the same way. Glyphs with identical bitmaps prefer
+a letter over a digit. Rotated fonts (Love Plus+ R90) work: the text then runs down the screen.
+Lines are dropped when they are only punctuation sized marks, a single small glyph, or when more than 30% of the
+same coloured ink around them is not explained by a glyph (pictures of text whose digits match the font).
+Needs numpy and scipy.
+
+Tested from code, pressing START, A and touching the screen, checked against each game's own text files:
+
+| Game | Fonts found | Lines read | In the game's text | Notes |
+|---|---|---|---|---|
+| Pokémon Black (USA/Europe) | 5 (2 bpp, glyph width prefix) | 28 | 28 (24 whole lines, 4 still being typed) | the professor's whole intro speech, title menu |
+| Love Plus+ (Japan) | 2 (1 bpp, rotated R90) | 2 | 2 | vertical captions; menu buttons are pictures, not read |
+| Tomodachi Collection (Japan) | 3 (LZ compressed NARC) | 3 | 3 | clock setup dialog |
+| Professor Layton and the Curious Village (USA) | 3 (Shift-JIS) | name field | correct | menu is a picture: two of its letters equal font glyphs and were read alone |
+| Phoenix Wright: Ace Attorney, Chrono Trigger, Hotel Dusk, Trace Memory | none | | | own font formats: "no NFTR font found" (exit code 2) |
+
+Accuracy above is precision (every line read is a real line of the game). On the evidence screens nothing drawn
+with a game font was missed, except text half covered by a window. Reading one screen takes 0.6 to 1.3 s;
+building the glyph index takes 10 to 35 s per game (Japanese fonts with ~4000 glyphs).
+
+Not read: pre-rendered text (pictures), text being faded or blended with the background, glyphs that touch a
+same coloured neighbour, scaled or 3D text.
 
 ## Limits
 
