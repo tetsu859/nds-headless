@@ -7,7 +7,17 @@ kutusunu gerçek piksel genişliğiyle, ekran görüntüsü almadan kaydet.
 
 [English](README.md)
 
-## Neler var
+## İki katman
+
+| Katman | Dosyalar | Oyuna özel mi? |
+|---|---|---|
+| Çekirdek: ekransız emülatör ve Python API | `kaynak/`, `Makefile`, `al.sh`, `ndsemu.py`, `olc_hiz.py`, `baslik.py` | Hayır. melonDS'in çalıştırdığı her DS ROM'unu çalıştırır. |
+| Yazı dinleyicisi ve sürücü | `aa/` | Evet. Tek oyunun (Ace Attorney) adresleri, betik biçimi ve menü mantığı. |
+
+Başka bir oyunda çekirdek aynen kalır, yeni bir dinleyici yazılır: oyunun yazı çizen işlevini ve bellekteki
+yazı durumunu bul, kanca koy, dalları betiğinden oku. `aa/` çalışan bir örnek.
+
+## Neler var (çekirdek)
 
 - ROM yükleme (isteğe bağlı `.sav`), kare ilerletme, tuşlar, alt ekrana dokunma.
 - ARM9 belleğini okuma ve yazma.
@@ -48,6 +58,23 @@ for h in e.hits(): print(hex(h.addr), h.frame, h.regs[0], h.cap)
 ```
 
 API'nin tamamı `ndsemu.py`'deki açıklamalarda. Hız ölçüsü: `python3 olc_hiz.py oyun.nds`.
+Herhangi bir ROM'la hızlı deneme (START, A ve dokunma; iki ekranı PNG'ye yazar, kare/sn verir):
+`python3 baslik.py oyun.nds cikti.png 3000 --3d`.
+
+## Denenen oyunlar
+
+Çekirdek, `baslik.py` ile, 3000 kare, 3D açık, temiz kopyadan. Hepsi açıldı, yalnız tuşla başlık ekranını
+geçti ve iki ekranı çizdi. Hızlar 4 çekirdekli sunucuda ağır yük altında ölçüldü (yük ortalaması ~6);
+alt sınır olarak okuyun, kıyas ölçüsü olarak değil.
+
+| Oyun | ROM boyu | Sonuç | Hız |
+|---|---|---|---|
+| Phoenix Wright: Ace Attorney (Türkçe hayran derlemesi) | 64 MB | 1. dava baştan sona `aa/` ile, aşağıda | 87-131 kare/sn |
+| Pokémon Black (ABD/Avrupa, DSi destekli, DS kipinde) | 256 MB | profesörün tanıtımı | 32 kare/sn |
+| Chrono Trigger (ABD) | 128 MB | oyun içi, dünya haritası | 23 kare/sn |
+| Love Plus+ (Japonya) | 512 MB | ana menü | 21 kare/sn |
+
+Yazı dinleyicisi yalnız Ace Attorney için var. Ötekiler çekirdeğin tek oyuna bağlı olmadığını gösteriyor.
 
 ## Ace Attorney örneği (`aa/`)
 
@@ -85,7 +112,7 @@ Türkçe derlemede ölçülen (4 çekirdekli sunucu, başka işler çalışırke
 - Yalnız yorumlayıcı (JIT yok); kancalar böylece her komutu görür. ARM7'de kanca yok.
 - Süreç başına bir emülatör (melonDS'in bazı durumu genel).
 - Ses çıkışı, Wi-Fi, DSi kamera ve mikrofon yok.
-- Yalnız Linux'ta ve tek oyunla denendi.
+- Yalnız Linux'ta denendi. Yazı dinleyicisi yalnız bir oyun için var.
 - Harfin boyandığı son piksel ölçülmüyor: çizici bitmap baytlarını bir tablodan geçiriyor; genişlik oyunun
   ilerleme tablosundan gelir.
 - ROM verilmez. Kendi yasal dökümünüzü kullanın.

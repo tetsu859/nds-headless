@@ -7,7 +7,17 @@ every text box the game shows, with real pixel widths, without taking screenshot
 
 [Türkçe](README.tr.md)
 
-## What you get
+## Two layers
+
+| Layer | Files | Game specific? |
+|---|---|---|
+| Core: headless emulator and Python API | `kaynak/`, `Makefile`, `al.sh`, `ndsemu.py`, `olc_hiz.py`, `baslik.py` | No. Runs any DS ROM melonDS runs. |
+| Text listener and driver | `aa/` | Yes. Addresses, script format and menu logic of one game (Ace Attorney). |
+
+To use it on another game you keep the core and write a new listener: find that game's text drawing
+function and text state in memory, hook it, and read the branches from its script. `aa/` is a worked example.
+
+## What you get (core)
 
 - Load a ROM (and optionally a `.sav`), advance frames, press buttons, touch the bottom screen.
 - Read and write ARM9 memory.
@@ -48,6 +58,23 @@ for h in e.hits(): print(hex(h.addr), h.frame, h.regs[0], h.cap)
 ```
 
 Full API: the docstrings in `ndsemu.py`. Speed test: `python3 olc_hiz.py game.nds`.
+Smoke test on any ROM (presses START, A and touches the screen, saves both screens as PNG, prints fps):
+`python3 baslik.py game.nds out.png 3000 --3d`.
+
+## Tested games
+
+The core with `baslik.py`, 3000 frames, 3D on, from a fresh clone. Every one opened, got past the title screen
+with button presses alone and drew both screens. Speeds were measured on a 4 core VPS under heavy load
+(load average about 6), so treat them as a floor, not a benchmark.
+
+| Game | ROM size | Result | Speed |
+|---|---|---|---|
+| Phoenix Wright: Ace Attorney (Turkish fan build) | 64 MB | case 1 fully driven by `aa/`, see below | 87 to 131 fps |
+| Pokémon Black (USA/Europe, DSi enhanced, run as DS) | 256 MB | intro with the professor | 32 fps |
+| Chrono Trigger (USA) | 128 MB | in game, world map | 23 fps |
+| Love Plus+ (Japan) | 512 MB | main menu | 21 fps |
+
+Only Ace Attorney has a text listener. The others prove that the core is not tied to one game.
 
 ## Ace Attorney example (`aa/`)
 
@@ -85,7 +112,7 @@ Measured on our Turkish build (4 core VPS, other jobs running):
 - Interpreter only (no JIT), so hooks see every instruction. ARM7 has no hooks.
 - One emulator per process (melonDS keeps some global state).
 - No audio output, no Wi-Fi, no DSi camera or microphone.
-- Only tested on Linux, and only with one game.
+- Only tested on Linux. The text listener exists for one game only.
 - The last painted pixel of a glyph is not measured: the drawing routine remaps bitmap bytes through a table,
   so widths come from the game's advance table.
 - No ROMs are provided. Use your own legally made dumps.
