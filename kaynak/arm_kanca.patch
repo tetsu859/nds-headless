@@ -1,0 +1,28 @@
+diff --git a/src/ARM.cpp b/src/ARM.cpp
+index 827fcb0..a023831 100644
+--- a/src/ARM.cpp
++++ b/src/ARM.cpp
+@@ -26,6 +26,7 @@
+ #include "AREngine.h"
+ #include "ARMJIT.h"
+ #include "Platform.h"
++#include "emuhook.h"
+ #include "GPU.h"
+ #include "ARMJIT_Memory.h"
+ 
+@@ -669,6 +670,7 @@ void ARMv5::Execute()
+                 if (R[15] & 0x2) { NextInstr[1] >>= 16; CodeCycles = 0; }
+                 else             NextInstr[1] = CodeRead32(R[15], false);
+ 
++                EMUHOOK_CHECK(this, R[15] - 4);
+                 // actually execute
+                 u32 icode = (CurInstr >> 6) & 0x3FF;
+                 ARMInterpreter::THUMBInstrTable[icode](this);
+@@ -684,6 +686,7 @@ void ARMv5::Execute()
+                 NextInstr[0] = NextInstr[1];
+                 NextInstr[1] = CodeRead32(R[15], false);
+ 
++                EMUHOOK_CHECK(this, R[15] - 8);
+                 // actually execute
+                 if (CheckCondition(CurInstr >> 28))
+                 {

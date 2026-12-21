@@ -1,0 +1,8 @@
+melonds-src/
+build/
+build.log
+cikti/
+*.state
+*.nds
+*.sav
+__pycache__/
